@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linkly Pro - Premium URL Shortener</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); }
+        .sidebar-item.active { background-color: #2563eb; color: white; box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.3); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade { animation: fadeIn 0.4s ease-out forwards; }
+        .loader-ring {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #2563eb;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-900 min-h-screen">
+
+    <div id="auth-page" class="min-h-screen flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-white rounded-[40px] shadow-2xl p-10 border border-white text-center animate-fade">
+            <div class="w-20 h-20 bg-blue-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl">
+                <i data-lucide="link-2" class="text-white w-10 h-10"></i>
+            </div>
+            <h1 class="text-3xl font-black tracking-tight">Linkly Pro</h1>
+            <p class="text-slate-400 font-bold mt-1 uppercase text-[10px] tracking-widest">Enterprise URL Management</p>
+
+            <div id="auth-error" class="hidden mt-6 p-4 bg-red-50 text-red-500 rounded-2xl text-xs font-bold border border-red-100 items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4"></i> <span id="error-msg"></span>
+            </div>
+
+            <form id="login-form" class="mt-10 space-y-4 text-left">
+                <div class="space-y-1">
+                    <label class="text-xs font-black text-slate-400 ml-1 uppercase">Nama Lengkap</label>
+                    <input type="text" id="reg-name" class="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-100 outline-none transition-all font-bold" placeholder="Hendri">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-black text-slate-400 ml-1 uppercase">Email</label>
+                    <input type="email" id="login-email" class="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-100 outline-none transition-all font-bold" placeholder="merpati@gmail.com">
+                </div>
+                <button type="button" onclick="handleLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-2xl shadow-xl transition-all active:scale-95 mt-4 flex items-center justify-center gap-3">
+                    MASUK SEKARANG <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                </button>
+            </form>
+            <p class="mt-6 text-xs text-slate-400 font-bold">Gunakan data apa saja untuk Simulasi Demo</p>
+        </div>
+    </div>
+
+    <div id="main-dashboard" class="hidden flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <aside class="w-72 bg-white border-r border-slate-100 flex-col p-8 hidden lg:flex">
+            <div class="flex items-center gap-3 mb-12">
+                <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg">
+                    <i data-lucide="link-2" class="text-white w-5 h-5"></i>
+                </div>
+                <span class="text-2xl font-black tracking-tighter">Linkly<span class="text-blue-600">.</span></span>
+            </div>
+            <nav class="space-y-2 flex-1">
+                <button onclick="switchTab('overview')" id="tab-overview" class="sidebar-item active w-full flex items-center gap-3 px-4 py-4 rounded-2xl font-black text-sm uppercase tracking-tight transition-all">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i> Overview
+                </button>
+                <button onclick="switchTab('links')" id="tab-links" class="sidebar-item w-full flex items-center gap-3 px-4 py-4 rounded-2xl font-black text-sm uppercase tracking-tight text-slate-400 hover:bg-slate-50 transition-all">
+                    <i data-lucide="link" class="w-5 h-5"></i> Manajemen Link
+                </button>
+                <button onclick="switchTab('logs')" id="tab-logs" class="sidebar-item w-full flex items-center gap-3 px-4 py-4 rounded-2xl font-black text-sm uppercase tracking-tight text-slate-400 hover:bg-slate-50 transition-all">
+                    <i data-lucide="activity" class="w-5 h-5"></i> Click Logs (IP)
+                </button>
+                <button onclick="switchTab('pixels')" id="tab-pixels" class="sidebar-item w-full flex items-center gap-3 px-4 py-4 rounded-2xl font-black text-sm uppercase tracking-tight text-slate-400 hover:bg-slate-50 transition-all">
+                    <i data-lucide="hash" class="w-5 h-5"></i> Pixel Tracking
+                </button>
+            </nav>
+            <div class="pt-6 border-t border-slate-100">
+                <button onclick="location.reload()" class="w-full flex items-center gap-3 px-4 py-4 text-red-500 hover:bg-red-50 rounded-2xl transition-all font-black uppercase text-xs">
+                    <i data-lucide="log-out" class="w-5 h-5"></i> Keluar
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto flex flex-col">
+            <header class="sticky top-0 z-40 glass border-b border-slate-100 px-8 py-5 flex items-center justify-between">
+                <h2 id="header-title" class="text-xl font-black text-slate-800 uppercase tracking-tight">Overview</h2>
+                <button onclick="toggleModal(true)" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-2xl font-black shadow-xl flex items-center gap-2 transition-all hover:scale-105">
+                    <i data-lucide="plus" class="w-5 h-5"></i> BUAT SHORTLINK
+                </button>
+            </header>
+
+            <div class="p-8 max-w-7xl mx-auto w-full">
+                <div id="content-overview" class="space-y-8 animate-fade">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 text-white">
+                        <div class="bg-blue-600 p-7 rounded-[32px] shadow-xl">
+                            <p class="opacity-70 text-[10px] font-black uppercase tracking-widest">Total Links</p>
+                            <p class="text-3xl font-black mt-1" id="stat-total-links">0</p>
+                        </div>
+                        <div class="bg-slate-900 p-7 rounded-[32px] shadow-xl">
+                            <p class="opacity-70 text-[10px] font-black uppercase tracking-widest">Total Klik</p>
+                            <p class="text-3xl font-black mt-1" id="stat-total-clicks">1,285</p>
+                        </div>
+                        <div class="bg-emerald-500 p-7 rounded-[32px] shadow-xl">
+                            <p class="opacity-70 text-[10px] font-black uppercase tracking-widest">Visitors</p>
+                            <p class="text-3xl font-black mt-1">842</p>
+                        </div>
+                        <div class="bg-orange-500 p-7 rounded-[32px] shadow-xl">
+                            <p class="opacity-70 text-[10px] font-black uppercase tracking-widest">Earnings</p>
+                            <p class="text-3xl font-black mt-1">Rp 192rb</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-8 rounded-[40px] border border-slate-100 shadow-sm">
+                        <h3 class="text-lg font-black uppercase tracking-tight mb-8">Performance Chart</h3>
+                        <canvas id="performanceChart" height="100"></canvas>
+                    </div>
+                </div>
+
+                <div id="content-links" class="hidden animate-fade">
+                    <div class="bg-white rounded-[32px] border border-slate-100 shadow-sm overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-[10px] font-black text-slate-400 uppercase">
+                                <tr>
+                                    <th class="px-8 py-6">Link (Klik untuk Tes Redirect)</th>
+                                    <th class="px-8 py-6 text-center">Klik</th>
+                                    <th class="px-8 py-6">Targeting</th>
+                                    <th class="px-8 py-6 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="links-table-body" class="divide-y divide-slate-50">
+                                <!-- Data injected via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="content-logs" class="hidden animate-fade">
+                    <div class="bg-white rounded-[32px] border border-slate-100 shadow-sm overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-[10px] font-black text-slate-400 uppercase">
+                                <tr>
+                                    <th class="px-8 py-4">IP Address</th>
+                                    <th class="px-8 py-4">Lokasi</th>
+                                    <th class="px-8 py-4">Device</th>
+                                    <th class="px-8 py-4">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-50">
+                                <tr>
+                                    <td class="px-8 py-5 font-black">182.1.22.45</td>
+                                    <td class="px-8 py-5 font-bold">🇮🇩 Indonesia</td>
+                                    <td class="px-8 py-5 text-slate-500">Android / Chrome</td>
+                                    <td class="px-8 py-5"><span class="px-2 py-1 bg-emerald-50 text-emerald-600 rounded-lg text-[9px] font-black">SUCCESS</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="px-8 py-5 font-black">66.249.66.1</td>
+                                    <td class="px-8 py-5 font-bold">🇺🇸 USA</td>
+                                    <td class="px-8 py-5 text-slate-500">Desktop / GoogleBot</td>
+                                    <td class="px-8 py-5"><span class="px-2 py-1 bg-orange-50 text-orange-600 rounded-lg text-[9px] font-black">BOT DETECTED</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="content-pixels" class="hidden animate-fade max-w-2xl">
+                    <div class="bg-white p-10 rounded-[40px] border border-slate-100 shadow-sm space-y-6">
+                        <h3 class="text-2xl font-black mb-4">Pixel Configuration</h3>
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black text-slate-400 uppercase">Facebook Pixel ID</label>
+                            <input type="text" class="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold" placeholder="ID Pixel">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black text-slate-400 uppercase">TikTok Pixel ID</label>
+                            <input type="text" class="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold" placeholder="ID Pixel">
+                        </div>
+                        <button class="w-full bg-slate-900 text-white font-black py-5 rounded-2xl shadow-xl">SIMPAN KONFIGURASI</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Add Link -->
+    <div id="modal-add" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="toggleModal(false)"></div>
+        <div class="bg-white w-full max-w-xl rounded-[40px] shadow-2xl p-10 relative z-10 animate-fade">
+            <h3 class="text-2xl font-black text-slate-900 mb-8">Buat Shortlink Baru</h3>
+            <div class="space-y-6">
+                <div class="space-y-2">
+                    <label class="text-xs font-black text-slate-400 uppercase">Target URL</label>
+                    <input id="new-url" type="url" class="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold" placeholder="https://shopee.co.id/flash-sale">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-xs font-black text-slate-400 uppercase">Custom Slug</label>
+                    <div class="flex items-center">
+                        <div class="px-4 py-4 bg-slate-100 border border-r-0 rounded-l-2xl text-slate-400 font-bold text-xs">linkly.pro/</div>
+                        <input id="new-slug" class="flex-1 px-4 py-4 bg-slate-50 border rounded-r-2xl font-black text-blue-600" placeholder="promo-juni">
+                    </div>
+                </div>
+                <button onclick="addNewLink()" class="w-full bg-blue-600 text-white font-black py-5 rounded-2xl shadow-xl flex items-center justify-center gap-3">
+                    KONFIRMASI & BUAT <i data-lucide="zap" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Redirection Simulator -->
+    <div id="modal-sim" class="hidden fixed inset-0 z-[200] bg-slate-900 flex items-center justify-center p-6 text-white">
+        <div class="max-w-xl w-full">
+            <div class="text-center mb-12">
+                <div class="w-20 h-20 bg-blue-600 rounded-3xl flex items-center justify-center mx-auto mb-6 animate-pulse">
+                    <i data-lucide="link-2" class="w-10 h-10"></i>
+                </div>
+                <h2 class="text-3xl font-black mb-2 tracking-tighter" id="sim-slug-display">linkly.pro/slug</h2>
+                <p class="text-slate-400 font-bold uppercase text-xs tracking-widest">Redirecting Simulator</p>
+            </div>
+            <div id="sim-steps" class="space-y-4 bg-slate-800/50 p-8 rounded-[32px] border border-white/5">
+                <!-- Steps will appear here -->
+            </div>
+            <div id="sim-final" class="hidden mt-12 text-center animate-fade">
+                <a id="sim-final-btn" href="#" target="_blank" class="inline-flex items-center gap-3 bg-white text-slate-900 px-10 py-5 rounded-2xl font-black shadow-2xl hover:scale-105 transition-all">
+                    BUKA URL TUJUAN <i data-lucide="external-link" class="w-5 h-5"></i>
+                </a>
+                <button onclick="toggleSim(false)" class="block w-full mt-6 text-xs font-black text-slate-500 uppercase hover:text-white">Kembali ke Dashboard</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let links = [
+            { id: 1, slug: 'diskon-mantap', url: 'https://shopee.co.id', clicks: 1240 },
+            { id: 2, slug: 'undangan-vivi', url: 'https://wedding.com', clicks: 45 }
+        ];
+
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        function handleLogin() {
+            const name = document.getElementById('reg-name').value;
+            if(!name) {
+                document.getElementById('auth-error').classList.remove('hidden');
+                document.getElementById('error-msg').innerText = "Masukkan nama dulu, bos!";
+                return;
+            }
+            document.getElementById('auth-page').classList.add('hidden');
+            document.getElementById('main-dashboard').classList.remove('hidden');
+            renderLinks();
+            initChart();
+        }
+
+        function switchTab(tabId) {
+            // Hide all
+            document.querySelectorAll('[id^="content-"]').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active', 'text-slate-400', 'hover:bg-slate-50'));
+            
+            // Show target
+            document.getElementById('content-' + tabId).classList.remove('hidden');
+            document.getElementById('tab-' + tabId).classList.add('active');
+            document.getElementById('header-title').innerText = tabId;
+
+            // Reset other sidebar items style manually for vanilla
+            document.querySelectorAll('.sidebar-item').forEach(el => {
+                if(!el.classList.contains('active')) el.classList.add('text-slate-400', 'hover:bg-slate-50');
+            });
+        }
+
+        function toggleModal(show) {
+            document.getElementById('modal-add').classList.toggle('hidden', !show);
+        }
+
+        function addNewLink() {
+            const url = document.getElementById('new-url').value;
+            const slug = document.getElementById('new-slug').value;
+            if(!url || !slug) return alert("Isi semua data!");
+
+            const newLink = { id: Date.now(), slug, url, clicks: 0 };
+            links.unshift(newLink);
+            renderLinks();
+            toggleModal(false);
+            
+            // Reset fields
+            document.getElementById('new-url').value = "";
+            document.getElementById('new-slug').value = "";
+        }
+
+        function deleteLink(id) {
+            links = links.filter(l => l.id !== id);
+            renderLinks();
+        }
+
+        function renderLinks() {
+            const body = document.getElementById('links-table-body');
+            document.getElementById('stat-total-links').innerText = links.length;
+            body.innerHTML = links.map(link => `
+                <tr class="hover:bg-slate-50 transition-all group">
+                    <td class="px-8 py-6">
+                        <button onclick="startSimulation('${link.slug}', '${link.url}')" class="font-black text-blue-600 text-lg flex items-center gap-2 hover:underline">
+                            linkly.pro/${link.slug} <i data-lucide="wand-2" class="w-4 h-4 text-orange-500"></i>
+                        </button>
+                        <div class="text-xs font-bold text-slate-400 truncate max-w-xs mt-1">${link.url}</div>
+                    </td>
+                    <td class="px-8 py-6 text-center">
+                        <div class="inline-flex flex-col items-center">
+                            <span class="text-xl font-black">${link.clicks}</span>
+                            <span class="text-[10px] font-black text-slate-300 uppercase">KLIK</span>
+                        </div>
+                    </td>
+                    <td class="px-8 py-6">
+                        <div class="flex gap-2">
+                            <span class="px-2 py-1 bg-blue-50 text-blue-600 rounded-lg text-[9px] font-black">SEMUA NEGARA</span>
+                        </div>
+                    </td>
+                    <td class="px-8 py-6 text-right">
+                        <button onclick="deleteLink(${link.id})" class="p-2.5 bg-slate-50 text-red-400 rounded-xl hover:bg-red-500 hover:text-white transition-all">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function startSimulation(slug, url) {
+            document.getElementById('sim-slug-display').innerText = "linkly.pro/" + slug;
+            document.getElementById('sim-final-btn').href = url;
+            document.getElementById('modal-sim').classList.remove('hidden');
+            
+            const stepsEl = document.getElementById('sim-steps');
+            const finalEl = document.getElementById('sim-final');
+            stepsEl.innerHTML = "";
+            finalEl.classList.add('hidden');
+
+            const logs = [
+                "Initializing Redirection Engine...",
+                "Identifying Visitor (IP: 182.1.22.45)...",
+                "Verifying Geo-Targeting (Indonesia)...",
+                "Firing Tracking Pixels (FB/TikTok)...",
+                "Destination Secured. Redirecting..."
+            ];
+
+            logs.forEach((text, i) => {
+                setTimeout(() => {
+                    const div = document.createElement('div');
+                    div.className = "flex items-center gap-4 animate-fade";
+                    div.innerHTML = `<div class="loader-ring"></div> <span class="text-sm font-bold text-blue-400">${text}</span>`;
+                    stepsEl.appendChild(div);
+                    if(i === logs.length - 1) {
+                        setTimeout(() => finalEl.classList.remove('hidden'), 500);
+                    }
+                }, i * 800);
+            });
+        }
+
+        function toggleSim(show) {
+            document.getElementById('modal-sim').classList.toggle('hidden', !show);
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
+                    datasets: [{
+                        label: 'Klik Per Hari',
+                        data: [120, 250, 180, 400, 350, 500, 450],
+                        borderColor: '#2563eb',
+                        borderWidth: 4,
+                        tension: 0.4,
+                        fill: true,
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)'
+                    }]
+                },
+                options: {
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { display: false },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
